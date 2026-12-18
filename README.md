@@ -1,108 +1,70 @@
-# 🛰️ AI Satellite Road Extraction & Topology Analyzer
+# 🛰️ GeoRoadAI — Satellite Road Extraction & Temporal Change Detection System
 
-A high-precision deep learning pipeline to extract and vectorize road networks from satellite imagery across Indian cities, planned grids, dense urban areas, and mountain terrains.
-
----
-
-## ⚡ Quick Start: Run in Your Terminal (Super Simple!)
-
-You can run the road detection model on any satellite image with **just one simple command**:
-
-### 1. Clone & Install Dependencies
-Open your terminal (PowerShell / Command Prompt / Bash) and run:
-```bash
-git clone https://github.com/1MeetPatel/sih-model.git
-cd sih-model
-pip install torch torchvision opencv-python scikit-image scipy matplotlib segmentation-models-pytorch
-```
-
-### 2. Run the Model on Any Image
-Place your satellite image (PNG or JPG) and run:
-```bash
-python restore_exact_heatmap.py "path/to/your_image.png" "City Name"
-```
-
-**Examples:**
-```bash
-# Example 1: Run on Gandhinagar
-python restore_exact_heatmap.py "gandhinagar.png" "Gandhinagar"
-
-# Example 2: Run on Leh, Ladakh
-python restore_exact_heatmap.py "leh.png" "Leh Ladakh"
-
-# Example 3: Run on Chandigarh
-python restore_exact_heatmap.py "chandigarh.png" "Chandigarh"
-```
-
-### 3. Check the Results
-Outputs are automatically saved inside the **`results/`** folder:
-- **`results/<city_name>_exact_4panel.png`**: High-resolution 4-panel diagnostic sheet:
-  1. Original Satellite Image
-  2. Neural Road Probability Heatmap
-  3. Clean Road Topology Skeleton
-  4. Crisp Red Vector Road Overlay
-- **`results/<city_name>_exact_overlay.png`**: High-resolution standalone red road overlay.
+A geospatial AI platform to extract road networks (including $\ge 6.1\text{m}$ / 20-foot corridors), vectorize centerlines into GIS formats, detect temporal road changes across bitemporal satellite imagery, and deliver automated PDF/email analysis reports.
 
 ---
 
-##  Key Features
+## ⚡ Quick Start
 
+### 1. Clone the Repository & Install Dependencies
+```bash
+git clone https://github.com/Vidhi2005-hub/Satellite-road-detection-system.git
+cd Satellite-road-detection-system
+python -m pip install -r requirements.txt
+```
+*(Requires Python 3.10+. If you have multiple Python versions installed on Windows, ensure `python` matches the interpreter where you installed `requirements.txt`.)*
 
-- **Large GeoTIFF Streaming ($4\text{K} - 20\text{K}+$ resolution)**: Streaming windowed I/O using Rasterio and Tile Generators. Never loads massive rasters into GPU memory at once.
-- **Overlap-Aware Gaussian Blending**: Seamless multi-tile probability surface stitching without edge artifacts.
-- **Continuous Geometric Width Estimation**: Euclidean Distance Transform ($W = 2 \cdot R \cdot \text{GSD}$) to accurately identify and filter qualifying $\ge 6.1\text{m}$ (20-foot) road corridors.
-- **Temporal Change Detection**: Geometric buffer spatial matching to classify NEW, REMOVED, and WIDENED road vectors.
-- **Full GIS Interchange Formats**: Native exports to GeoPackage (`.gpkg`), GeoJSON (`.geojson`), and georeferenced single-band GeoTIFFs (`road_probability.tif`, `road_mask.tif`).
-- **Comprehensive Unit Testing**: Automated unit tests for GSD calculation, window boundaries, Gaussian blending, and physical road width estimation.
-
----
-
-## Installation & Setup
-
-### 1. Requirements
-- Python 3.10+
-- PyTorch 2.0+
-- GDAL / Rasterio
-- GeoPandas & Shapely
-- segmentation-models-pytorch
-- OpenCV, scikit-image, SciPy
-
+### 2. Launch the Unified Web Platform
+On Windows, double-click `run.bat` in **File Explorer**, or run from your terminal inside the repository root:
 ```powershell
-pip install torch torchvision rasterio geopandas shapely pyproj segmentation-models-pytorch opencv-python scikit-image scipy pandas pyyaml tqdm
+python server.py
 ```
+This starts the Flask server at **`http://localhost:8080`** and opens the interface in your default browser:
+- **`/` (`intro.html`)**: Landing screen with navigation to all three modules.
+- **`/workspace` (`index.html`)**: Single-scene 4-stage road extraction (upload `.png`, `.jpg`, `.tif`, `.tiff`, `.jp2`).
+- **`/temporal` (`temporal.html`)**: 8-stage bitemporal road change detection (pre-loaded Sentinel-2/OSCD `test_000`–`test_017` samples or custom before/after uploads).
+- **`/email` (`email.html`)**: Email & PDF report delivery portal (defaults to `mock` provider; configurable for SMTP/Resend via `SIH-1/.env` or the UI).
 
-### 2. Model Checkpoint
-Ensure your pre-trained PyTorch model checkpoint is placed at `weights/best_road_seg_unet.pth`.
+> **Note on Model Weights (`weights/best_road_seg_unet.pth`):**
+> The web platform (`/workspace` via `run_user_image.py` and `/temporal` via `module_3` adaptive geospatial segmentation) runs out of the box without a `.pth` checkpoint. If you use the PyTorch U-Net CLI (`main.py extract` / `main.py change`) or `restore_exact_heatmap.py`, place your trained checkpoint at `weights/best_road_seg_unet.pth`.
 
 ---
 
-## CLI Usage Guide
+## 🔄 Project Workflow
+
+1. **Single-Scene Road Extraction (`/workspace` & `run_user_image.py`)**
+   - **Stage 1 — Preprocessing**: Multi-scale LAB CLAHE contrast enhancement and sharpening.
+   - **Stage 2 — Road Probability Heatmap**: Multi-scale Frangi curvilinear ridge filtering fused with multi-angle directional line responses and water-body suppression.
+   - **Stage 3 — Topology & Centerlines**: Elongated component filtering and morphological skeletonization (`1 px` centerlines).
+   - **Stage 4 — Vector Overlay & Export**: Crisp red centerline overlay, 4-panel composite image, and GeoJSON vector export.
+
+2. **Bitemporal Road Change Detection (`/temporal` & `module_3/het project`)**
+   - Runs an 8-stage geospatial pipeline (`georoadai.pipeline.run_georoad_analysis`):
+     1. Raster metadata & Ground Sample Distance (GSD) calculation
+     2. Bitemporal compatibility scoring
+     3. Footprint intersection & Common Analysis Grid reprojection
+     4. Photogrammetric co-registration & RMSE check
+     5. Cloud/shadow/canopy occlusion masking
+     6. Tiled road segmentation & probability extraction
+     7. Euclidean distance-transform road width estimation & GIS vectorization
+     8. Road network comparison (`NEW_ROAD`, `ROAD_WIDENING`, `REMOVED_ROAD`, `UNCHANGED`) & HTML/GPKG report generation
+
+3. **Production GeoTIFF CLI (`main.py` & `src/`)**
+   - Streaming windowed I/O via `rasterio` for large GeoTIFFs, overlap-aware Gaussian blending, distance-transform width filtering ($\ge 6.096\text{m}$), and spatial change matching.
+
+4. **Report & Email Service (`SIH-1/email_service`)**
+   - Generates PDF analysis reports via ReportLab and delivers them using `MockEmailProvider`, `SMTP`, or `Resend`.
+
+---
+
+## 💻 CLI Usage Guide
 
 ### 1. Inspect Satellite GeoTIFF Metadata & GSD
 ```powershell
 python main.py inspect --input sample_satellite_t1.tif
 ```
-**Example Output:**
-```
-=======================================================
-  Satellite GeoTIFF Raster Information
-=======================================================
-File:               sample_satellite_t1.tif
-Dimensions:         1,024 x 1,024 pixels
-Total Pixels:       1,048,576
-Raster Bands:       3
-Data Type:          uint8
-CRS:                EPSG:32643
-Projected Units:    Metric (Projected)
-Calculated GSD:     0.3000 m/pixel
-Target Road (6.1m): 20.3 pixels across
-Resolution Status:  [OK] Sufficient for 6.1m road analysis
-=======================================================
-```
 
----
-
-### 2. Extract Road Network ($\ge 6.1\text{m}$ / 20ft)
+### 2. Extract Road Network ($\ge 6.1\text{m}$ / 20ft) *(requires `weights/best_road_seg_unet.pth`)*
 ```powershell
 python main.py extract `
   --input sample_satellite_t1.tif `
@@ -111,16 +73,8 @@ python main.py extract `
   --min-width 6.096 `
   --threshold 0.35
 ```
-**Generated Output Files in `outputs/t1_extraction/`:**
-- `road_probability.tif`: Full continuous probability GeoTIFF.
-- `road_mask.tif`: Morphology-cleaned binary road mask GeoTIFF.
-- `roads.gpkg`: OGC GeoPackage vector layer containing qualifying centerlines and physical width attributes.
-- `roads.geojson`: WGS84 GeoJSON road vector network.
-- `road_extraction_summary.png`: 4-panel visual verification composite.
 
----
-
-### 3. Temporal Road Change Detection (Before vs After)
+### 3. Temporal Road Change Detection *(requires `weights/best_road_seg_unet.pth`)*
 ```powershell
 python main.py change `
   --before sample_satellite_t1.tif `
@@ -129,53 +83,85 @@ python main.py change `
   --output outputs/temporal_changes/ `
   --min-change-length 20.0
 ```
-**Generated Output Files in `outputs/temporal_changes/changes/`:**
-- `new_roads.gpkg` & `new_roads.geojson`: Newly constructed road segments in AFTER imagery.
-- `removed_roads.gpkg` & `removed_roads.geojson`: Demolished / removed roads from BEFORE imagery.
-- `all_changes.gpkg` & `all_changes.geojson`: Unified multi-class change GIS layer.
+
+### 4. Standalone Exact Heatmap Script *(requires `weights/best_road_seg_unet.pth`)*
+```powershell
+python restore_exact_heatmap.py "path/to/your_image.png" "City Name"
+```
 
 ---
 
-## Running Unit Tests
+## 📂 Generated Output Files
 
-Execute the automated test suite:
+| Workflow | Output Location | Generated Files & Purpose |
+| :--- | :--- | :--- |
+| **Web Road Extraction** (`/workspace`) | `results/` | `<run_id>_stage1_preprocessed.png` (input RGB), `<run_id>_stage2_heatmap.png` (inferno probability map), `<run_id>_stage3_topology.png` (cyan centerline graph), `<run_id>_stage4_final_overlay.png` (red road vectors over satellite image), `<run_id>_4panel_output.png` (300 DPI 4-panel sheet), `<run_id>_roads.geojson` (vector LineStrings). |
+| **Temporal Change Detection** (`/temporal`) | `module3_upload_results/<run_id>/results/` | `alignment/` (`aligned_before.jpg`, `aligned_after.jpg`, `registration.json`), `quality/` (`cloud_*.jpg`, `shadow_*.jpg`), `segmentation/` (`*_mask.jpg`, `*_probability.jpg`), `roads/` (`before_roads.gpkg`, `after_roads.gpkg`), `change/` (`road_changes.gpkg`, `change_mask.jpg`), `statistics/summary.json`, `report/report.html`. |
+| **CLI Extraction** (`main.py extract`) | `outputs/t1_extraction/` | `road_probability.tif` (continuous float probability GeoTIFF), `road_mask.tif` (cleaned binary mask GeoTIFF), `roads.gpkg` (OGC GeoPackage), `roads.geojson` (WGS84 GeoJSON), `road_extraction_summary.png` (4-panel diagnostic figure). |
+| **CLI Change Detection** (`main.py change`) | `outputs/temporal_changes/changes/` | `new_roads.gpkg` & `.geojson`, `removed_roads.gpkg` & `.geojson`, `all_changes.gpkg` & `.geojson`. |
+| **Heatmap Script** (`restore_exact_heatmap.py`) | `results/` | `<city_name>_exact_4panel.png` (4-panel diagnostic sheet) and `<city_name>_exact_overlay.png` (red road overlay). |
+
+---
+
+## 🧪 Running Unit Tests
+
+Run the core pipeline unit tests from the repository root:
 ```powershell
 python -m unittest tests/test_width.py tests/test_tiling.py tests/test_blending.py tests/test_change_detection.py tests/test_metadata.py
 ```
-*(All 6 unit tests pass with 100% success rate)*.
+
+Run the email service unit tests:
+```powershell
+cd SIH-1
+python test_email_service.py
+```
 
 ---
 
-## Repository Structure
+## 🛠️ Troubleshooting
 
-```
+- **`ModuleNotFoundError: No module named 'flask'` (or `rasterio`, `geopandas`, `skimage`, etc.)**
+  Install all dependencies into the same Python interpreter that runs `server.py`:
+  ```powershell
+  python -m pip install -r requirements.txt
+  ```
+  On Windows, if you have multiple Python versions installed (check with `py -0p`), make sure `python --version` matches the environment where packages were installed.
+
+- **Clicking `run.bat` opens it in VS Code instead of running it**
+  Clicking a `.bat` file in the VS Code/IDE file tree opens it in the editor. Either run `.\run.bat` (or `python server.py`) in the integrated terminal, or right-click `run.bat` → **Reveal in File Explorer** and double-click it there.
+
+- **`.\run.bat : The term '.\run.bat' is not recognized...`**
+  Your terminal is not inside the project folder. `cd` into the repository directory first:
+  ```powershell
+  cd path\to\Satellite-road-detection-system
+  .\run.bat
+  ```
+
+- **`FileNotFoundError: Model weights not found at weights/best_road_seg_unet.pth`**
+  This checkpoint is excluded from Git due to file size. Download/place your `.pth` weights at `weights/best_road_seg_unet.pth` before running `main.py extract`, `main.py change`, or `restore_exact_heatmap.py`. The web platform (`python server.py`) works without it.
+
+- **`git status` reports `fatal: not a git repository`**
+  This happens if you downloaded the project as a `.zip` archive (`-main`) instead of cloning it. Use `git clone https://github.com/Vidhi2005-hub/Satellite-road-detection-system.git` to keep `.git` history intact.
+
+---
+
+## 📁 Repository Structure
+
+```text
 .
-├── config.yaml
-├── configs/
-│   └── default.yaml
-├── docs/
-│   ├── architecture.md
-│   ├── geospatial.md
-│   └── model.md
-├── main.py
-├── src/
-│   ├── cli/ (commands.py)
-│   ├── io/ (metadata.py, raster_reader.py, raster_writer.py)
-│   ├── preprocessing/ (validator.py, normalization.py)
-│   ├── tiling/ (tile_generator.py, tile_metadata.py)
-│   ├── models/ (model_factory.py, checkpoint.py)
-│   ├── inference/ (batch_inference.py, blending.py)
-│   ├── postprocessing/ (threshold.py, morphology.py, skeleton.py)
-│   ├── geometry/ (width_estimation.py, road_filter.py)
-│   ├── vectorization/ (centerline_to_vector.py, exporters.py)
-│   ├── change_detection/ (matching.py)
-│   └── utils/ (config.py, device.py, logging.py)
-├── tests/
-│   ├── test_blending.py
-│   ├── test_change_detection.py
-│   ├── test_metadata.py
-│   ├── test_tiling.py
-│   └── test_width.py
-└── weights/
-    └── best_road_seg_unet.pth
+├── config.yaml                 # Master pipeline configuration
+├── configs/default.yaml        # Detailed CLI pipeline parameters
+├── main.py                     # CLI entry point (inspect, extract, change)
+├── server.py                   # Unified Flask backend & frontend server (port 8080)
+├── run.bat                     # Windows launcher for server.py
+├── run_user_image.py           # 4-stage road extraction engine used by /api/process
+├── restore_exact_heatmap.py    # Standalone U-Net + curvilinear heatmap script
+├── requirements.txt            # Python dependencies
+├── intro.html / index.html     # Landing page & Road Extraction UI
+├── temporal.html / email.html  # Temporal Change Detection & Email System UIs
+├── src/                        # Modular GeoTIFF streaming, tiling, blending, vectorization & CLI
+├── module_3/het project/       # 8-stage bitemporal change detection package (georoadai)
+├── SIH-1/                      # Modular email & PDF report delivery service
+├── tests/                      # Core unit tests (width, tiling, blending, change detection, metadata)
+└── weights/                    # Place best_road_seg_unet.pth here for U-Net CLI runs
 ```

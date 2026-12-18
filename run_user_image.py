@@ -266,11 +266,11 @@ def process_satellite_scene(img_path, out_dir="results", artifact_dir=None, pref
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--input', default=r"C:\Users\RUDRA\.gemini\antigravity-ide\brain\3563e0bb-1307-4a85-8f2a-d961a1242715\.user_uploaded\media_1787249333469.jpg")
+    parser.add_argument('--input', default="real_haiti_urban_tile.tif")
     parser.add_argument('--prefix', default="scene5_urban_corridors")
     parser.add_argument('--title', default="Urban Sector Grid")
     parser.add_argument('--out_dir', default="results")
-    parser.add_argument('--artifact_dir', default=r"C:\Users\RUDRA\.gemini\antigravity-ide\brain\3563e0bb-1307-4a85-8f2a-d961a1242715")
+    parser.add_argument('--artifact_dir', default=None)
     args = parser.parse_args()
 
     process_satellite_scene(args.input, out_dir=args.out_dir, artifact_dir=args.artifact_dir, prefix=args.prefix, scene_title=args.title)

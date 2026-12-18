@@ -178,6 +178,14 @@ def api_temporal_samples():
     return jsonify({'success': True, 'samples': samples})
 
 
+def _load_json_if_exists(filepath):
+    """Safely load a JSON file if it exists, otherwise return an empty dict."""
+    if os.path.exists(filepath):
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    return {}
+
+
 @app.route('/api/temporal/process', methods=['POST'])
 def api_temporal_process():
     """Runs 8-stage temporal change detection on either a sample ID or uploaded files."""
@@ -189,29 +197,24 @@ def api_temporal_process():
             sample_id = request.form.get('sampleId')
         
         if sample_id:
+            sample_id = os.path.basename(str(sample_id).strip())
             sample_res_dir = os.path.join(MODULE3_RESULTS_DIR, sample_id, 'results')
+            if not os.path.exists(sample_res_dir):
+                sample_test_dir = os.path.join(MODULE3_TEST_DIR, sample_id)
+                if os.path.isdir(sample_test_dir):
+                    from scripts.process_test_folder import process_sample
+                    process_sample(Path(sample_test_dir), Path(MODULE3_RESULTS_DIR))
+                if not os.path.exists(sample_res_dir):
+                    return jsonify({'success': False, 'error': f"Sample '{sample_id}' results not found."}), 404
             
-            # Read statistics summary
-            summary_p = os.path.join(sample_res_dir, 'statistics', 'summary.json')
-            summary_data = {}
-            if os.path.exists(summary_p):
-                with open(summary_p, 'r', encoding='utf-8') as f:
-                    summary_data = json.load(f)
-            
-            # Read metadata & stages
-            meta_before_p = os.path.join(sample_res_dir, 'metadata', 'before.json')
-            meta_after_p = os.path.join(sample_res_dir, 'metadata', 'after.json')
-            compat_p = os.path.join(sample_res_dir, 'metadata', 'compatibility.json')
-            reg_p = os.path.join(sample_res_dir, 'alignment', 'registration.json')
-            qual_before_p = os.path.join(sample_res_dir, 'quality', 'before.json')
-            qual_after_p = os.path.join(sample_res_dir, 'quality', 'after.json')
-            
-            meta_before = json.load(open(meta_before_p, encoding='utf-8')) if os.path.exists(meta_before_p) else {}
-            meta_after = json.load(open(meta_after_p, encoding='utf-8')) if os.path.exists(meta_after_p) else {}
-            compat = json.load(open(compat_p, encoding='utf-8')) if os.path.exists(compat_p) else {}
-            registration = json.load(open(reg_p, encoding='utf-8')) if os.path.exists(reg_p) else {}
-            qual_before = json.load(open(qual_before_p, encoding='utf-8')) if os.path.exists(qual_before_p) else {}
-            qual_after = json.load(open(qual_after_p, encoding='utf-8')) if os.path.exists(qual_after_p) else {}
+            # Read statistics summary and metadata stages
+            summary_data = _load_json_if_exists(os.path.join(sample_res_dir, 'statistics', 'summary.json'))
+            meta_before = _load_json_if_exists(os.path.join(sample_res_dir, 'metadata', 'before.json'))
+            meta_after = _load_json_if_exists(os.path.join(sample_res_dir, 'metadata', 'after.json'))
+            compat = _load_json_if_exists(os.path.join(sample_res_dir, 'metadata', 'compatibility.json'))
+            registration = _load_json_if_exists(os.path.join(sample_res_dir, 'alignment', 'registration.json'))
+            qual_before = _load_json_if_exists(os.path.join(sample_res_dir, 'quality', 'before.json'))
+            qual_after = _load_json_if_exists(os.path.join(sample_res_dir, 'quality', 'after.json'))
             
             return jsonify({
                 'success': True,
@@ -406,19 +409,19 @@ def api_temporal_process():
                 'sampleId': run_id,
                 'summary': summary_data,
                 'images': {
-                    'beforeRgb': f"/module3_results/{run_id}/results/alignment/aligned_before.jpg",
-                    'afterRgb': f"/module3_results/{run_id}/results/alignment/aligned_after.jpg",
-                    'cloudBefore': f"/module3_results/{run_id}/results/quality/cloud_before.jpg",
-                    'cloudAfter': f"/module3_results/{run_id}/results/quality/cloud_after.jpg",
-                    'shadowBefore': f"/module3_results/{run_id}/results/quality/shadow_before.jpg",
-                    'shadowAfter': f"/module3_results/{run_id}/results/quality/shadow_after.jpg",
-                    'beforeMask': f"/module3_results/{run_id}/results/segmentation/before_mask.jpg",
-                    'afterMask': f"/module3_results/{run_id}/results/segmentation/after_mask.jpg",
-                    'beforeProb': f"/module3_results/{run_id}/results/segmentation/before_probability.jpg",
-                    'afterProb': f"/module3_results/{run_id}/results/segmentation/after_probability.jpg",
-                    'changeMask': f"/module3_results/{run_id}/results/change/change_mask.jpg",
-                    'reportHtml': f"/module3_results/{run_id}/results/report/report.html",
-                    'gpkg': f"/module3_results/{run_id}/results/change/road_changes.gpkg"
+                    'beforeRgb': f"/module3_upload_results/{run_id}/results/alignment/aligned_before.jpg",
+                    'afterRgb': f"/module3_upload_results/{run_id}/results/alignment/aligned_after.jpg",
+                    'cloudBefore': f"/module3_upload_results/{run_id}/results/quality/cloud_before.jpg",
+                    'cloudAfter': f"/module3_upload_results/{run_id}/results/quality/cloud_after.jpg",
+                    'shadowBefore': f"/module3_upload_results/{run_id}/results/quality/shadow_before.jpg",
+                    'shadowAfter': f"/module3_upload_results/{run_id}/results/quality/shadow_after.jpg",
+                    'beforeMask': f"/module3_upload_results/{run_id}/results/segmentation/before_mask.jpg",
+                    'afterMask': f"/module3_upload_results/{run_id}/results/segmentation/after_mask.jpg",
+                    'beforeProb': f"/module3_upload_results/{run_id}/results/segmentation/before_probability.jpg",
+                    'afterProb': f"/module3_upload_results/{run_id}/results/segmentation/after_probability.jpg",
+                    'changeMask': f"/module3_upload_results/{run_id}/results/change/change_mask.jpg",
+                    'reportHtml': f"/module3_upload_results/{run_id}/results/report/report.html",
+                    'gpkg': f"/module3_upload_results/{run_id}/results/change/road_changes.gpkg"
                 }
             })
 
@@ -428,12 +431,14 @@ def api_temporal_process():
             file_after = request.files['fileAfter']
             run_id = f"custom_temporal_{int(time.time())}_{uuid.uuid4().hex[:4]}"
             run_upload_dir = os.path.join(UPLOAD_FOLDER, 'temporal', run_id)
-            run_out_dir = os.path.join(MODULE3_RESULTS_DIR, run_id, 'results')
+            run_out_dir = os.path.join(MODULE3_UPLOAD_RESULTS_DIR, run_id, 'results')
             os.makedirs(run_upload_dir, exist_ok=True)
             os.makedirs(run_out_dir, exist_ok=True)
             
-            before_save = os.path.join(run_upload_dir, f"before_{file_before.filename}")
-            after_save = os.path.join(run_upload_dir, f"after_{file_after.filename}")
+            before_name = os.path.basename(file_before.filename or "before.tif")
+            after_name = os.path.basename(file_after.filename or "after.tif")
+            before_save = os.path.join(run_upload_dir, f"before_{before_name}")
+            after_save = os.path.join(run_upload_dir, f"after_{after_name}")
             file_before.save(before_save)
             file_after.save(after_save)
             
@@ -450,19 +455,19 @@ def api_temporal_process():
                 'sampleId': run_id,
                 'summary': summary_data,
                 'images': {
-                    'beforeRgb': f"/module3_results/{run_id}/results/alignment/aligned_before.jpg",
-                    'afterRgb': f"/module3_results/{run_id}/results/alignment/aligned_after.jpg",
-                    'cloudBefore': f"/module3_results/{run_id}/results/quality/cloud_before.jpg",
-                    'cloudAfter': f"/module3_results/{run_id}/results/quality/cloud_after.jpg",
-                    'shadowBefore': f"/module3_results/{run_id}/results/quality/shadow_before.jpg",
-                    'shadowAfter': f"/module3_results/{run_id}/results/quality/shadow_after.jpg",
-                    'beforeMask': f"/module3_results/{run_id}/results/segmentation/before_mask.jpg",
-                    'afterMask': f"/module3_results/{run_id}/results/segmentation/after_mask.jpg",
-                    'beforeProb': f"/module3_results/{run_id}/results/segmentation/before_probability.jpg",
-                    'afterProb': f"/module3_results/{run_id}/results/segmentation/after_probability.jpg",
-                    'changeMask': f"/module3_results/{run_id}/results/change/change_mask.jpg",
-                    'reportHtml': f"/module3_results/{run_id}/results/report/report.html",
-                    'gpkg': f"/module3_results/{run_id}/results/change/road_changes.gpkg"
+                    'beforeRgb': f"/module3_upload_results/{run_id}/results/alignment/aligned_before.jpg",
+                    'afterRgb': f"/module3_upload_results/{run_id}/results/alignment/aligned_after.jpg",
+                    'cloudBefore': f"/module3_upload_results/{run_id}/results/quality/cloud_before.jpg",
+                    'cloudAfter': f"/module3_upload_results/{run_id}/results/quality/cloud_after.jpg",
+                    'shadowBefore': f"/module3_upload_results/{run_id}/results/quality/shadow_before.jpg",
+                    'shadowAfter': f"/module3_upload_results/{run_id}/results/quality/shadow_after.jpg",
+                    'beforeMask': f"/module3_upload_results/{run_id}/results/segmentation/before_mask.jpg",
+                    'afterMask': f"/module3_upload_results/{run_id}/results/segmentation/after_mask.jpg",
+                    'beforeProb': f"/module3_upload_results/{run_id}/results/segmentation/before_probability.jpg",
+                    'afterProb': f"/module3_upload_results/{run_id}/results/segmentation/after_probability.jpg",
+                    'changeMask': f"/module3_upload_results/{run_id}/results/change/change_mask.jpg",
+                    'reportHtml': f"/module3_upload_results/{run_id}/results/report/report.html",
+                    'gpkg': f"/module3_upload_results/{run_id}/results/change/road_changes.gpkg"
                 }
             })
             
